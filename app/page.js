@@ -1,66 +1,101 @@
+"use client"
 import Image from "next/image";
 import styles from "./page.module.css";
+import { useState } from "react";
 
 export default function Home() {
+  const [message,setMessage]=useState("");
+  const [response,setResponse]=useState("");
+  const [streaming,setStreaming]=useState("");
+  const [loading,setLoading]=useState("");
+  const [streamResponse,setStreamResponse]=useState("");
+
+  const handleChat = async()=>{
+    setLoading(true);
+    setResponse("");
+
+    try {
+      const response = await fetch("/api/chat",{
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json"
+        },
+        body:JSON.stringify({message})
+    })
+
+    const data = await response.json();
+    setResponse(data.response);
+     
+    } catch (error) {
+      setResponse("Error:"+error.message)
+    }
+
+    setLoading(false); 
+  }
+
+  const handleStreamChat = async() =>{
+    setStreaming(true);
+    setResponse("");
+
+    try {
+      const res = await fetch("/api/chat-stream",{
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json"
+        },
+        body:JSON.stringify({message})
+      });
+
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+
+     
+
+      while(true){
+         const {done,value} = await reader.read();
+
+        if(done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split("\n");
+
+        for(const line of lines){
+          if(line.startsWith("data: ")){
+            const data = JSON.parse(line.slice(6));
+            setStreamResponse((prev)=> prev + data.content);
+          }
+        }
+
+      }
+
+
+    } catch (error) {
+      setStreamResponse("Error:"+error.message)
+    }
+
+    setLoading(false);
+  }
+
   return (
     <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.js file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+     <h1>Get started with Next js and AI</h1><br/>
+     <div>
+      <textarea value={message} onChange={(e)=>setMessage(e.target.value)} placeholder="Enter your message" rows={4} style={{width:"100%",marginBottom:"10px"}}/>
+     </div>
+     <br/>
+     <div>
+      <button onClick={handleChat} style={{padding:"10px 20px",backgroundColor:"orange"}}>{loading ? "Loading...":"Chat"}</button>
+     </div>
+     <div style={{border:"1px solid #ccc",padding:"10px",whiteSpace:"pre-wrap",fontSize:"24px"}}>
+      {response}
+     </div>
+     <div>
+      <button onClick={handleStreamChat} style={{padding:"10px 20px",backgroundColor:"green"}}>{loading ? "Loading...":"StreamChat"}</button>
+      <div style={{border:"1px solid #ccc",padding:"10px",whiteSpace:"pre-wrap",fontSize:"24px"}}>
+      {streamResponse}
+     </div>
+     </div>
     </div>
   );
 }
