@@ -1,101 +1,115 @@
-"use client"
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
 import { useState } from "react";
+import styles from "./page.module.css";
 
 export default function Home() {
-  const [message,setMessage]=useState("");
-  const [response,setResponse]=useState("");
-  const [streaming,setStreaming]=useState("");
-  const [loading,setLoading]=useState("");
-  const [streamResponse,setStreamResponse]=useState("");
+  const [message, setMessage] = useState("");
+  const [response, setResponse] = useState("");
+  const [streamResponse, setStreamResponse] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [streaming, setStreaming] = useState(false);
 
-  const handleChat = async()=>{
+  const handleChat = async () => {
     setLoading(true);
     setResponse("");
+    setStreamResponse("");
 
     try {
-      const response = await fetch("/api/chat",{
-        method:"POST",
-        headers:{
-          "Content-Type":"application/json"
-        },
-        body:JSON.stringify({message})
-    })
-
-    const data = await response.json();
-    setResponse(data.response);
-     
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const data = await res.json();
+      setResponse(data.response);
     } catch (error) {
-      setResponse("Error:"+error.message)
+      setResponse("Error: " + error.message);
     }
 
-    setLoading(false); 
-  }
+    setLoading(false);
+  };
 
-  const handleStreamChat = async() =>{
+  const handleStreamChat = async () => {
     setStreaming(true);
     setResponse("");
+    setStreamResponse("");
 
     try {
-      const res = await fetch("/api/chat-stream",{
-        method:"POST",
-        headers:{
-          "Content-Type":"application/json"
-        },
-        body:JSON.stringify({message})
+      const res = await fetch("/api/chat-stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
       });
-
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
 
-     
-
-      while(true){
-         const {done,value} = await reader.read();
-
-        if(done) break;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
         const chunk = decoder.decode(value);
         const lines = chunk.split("\n");
 
-        for(const line of lines){
-          if(line.startsWith("data: ")){
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
             const data = JSON.parse(line.slice(6));
-            setStreamResponse((prev)=> prev + data.content);
+            setStreamResponse((prev) => prev + data.content);
           }
         }
-
       }
-
-
     } catch (error) {
-      setStreamResponse("Error:"+error.message)
+      setStreamResponse("Error: " + error.message);
     }
 
-    setLoading(false);
-  }
+    setStreaming(false);
+  };
 
   return (
-    <div className={styles.page}>
-     <h1>Get started with Next js and AI</h1><br/>
-     <div>
-      <textarea value={message} onChange={(e)=>setMessage(e.target.value)} placeholder="Enter your message" rows={4} style={{width:"100%",marginBottom:"10px"}}/>
-     </div>
-     <br/>
-     <div>
-      <button onClick={handleChat} style={{padding:"10px 20px",backgroundColor:"orange"}}>{loading ? "Loading...":"Chat"}</button>
-     </div>
-     <div style={{border:"1px solid #ccc",padding:"10px",whiteSpace:"pre-wrap",fontSize:"24px"}}>
-      {response}
-     </div>
-     <div>
-      <button onClick={handleStreamChat} style={{padding:"10px 20px",backgroundColor:"green"}}>{loading ? "Loading...":"StreamChat"}</button>
-      <div style={{border:"1px solid #ccc",padding:"10px",whiteSpace:"pre-wrap",fontSize:"24px"}}>
-      {streamResponse}
-     </div>
-     </div>
+    <div className={styles.container}>
+      <h1 className={styles.title}>Next.js + Groq AI Chat</h1>
+
+      <div className={styles.chatBox}>
+        <textarea
+          className={styles.textarea}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="Type your message..."
+          rows={4}
+        />
+
+        <div className={styles.buttons}>
+          <button
+            onClick={handleChat}
+            className={`${styles.button} ${styles.orangeBtn}`}
+            disabled={loading || streaming}
+          >
+            {loading ? "Loading..." : "Send"}
+          </button>
+
+          <button
+            onClick={handleStreamChat}
+            className={`${styles.button} ${styles.greenBtn}`}
+            disabled={loading || streaming}
+          >
+            {streaming ? "Streaming..." : "Stream Chat"}
+          </button>
+        </div>
+
+        {response && (
+          <div className={styles.responseBox}>
+            <h3>Response:</h3>
+            <p>{response}</p>
+          </div>
+        )}
+
+        {streamResponse && (
+          <div className={styles.responseBox}>
+            <h3>Streaming Response:</h3>
+            <p>{streamResponse}</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
